@@ -178,7 +178,13 @@ function paintBrailleCanvas(canvas, lines, opts) {
   if (canvas.width  !== bmpW) canvas.width  = bmpW;
   if (canvas.height !== bmpH) canvas.height = bmpH;
   if (canvas.style.width  !== cssW + "px") canvas.style.width  = cssW + "px";
-  if (canvas.style.height !== cssH + "px") canvas.style.height = cssH + "px";
+  // Natural canvases (the logo) leave CSS height:auto in charge so they can
+  // scale proportionally instead of being squashed when space runs short.
+  if (opts.natural) {
+    if (canvas.style.height) canvas.style.height = "";
+  } else if (canvas.style.height !== cssH + "px") {
+    canvas.style.height = cssH + "px";
+  }
   const ctx = canvas.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cssW, cssH);
@@ -581,12 +587,12 @@ function renderNetinfo(snap) {
     ? "<span class='public-ip' title='public IPv6'>" + escapeHTML(ni.ipv6_public) + "</span>"
     : "-";
   const rows = [
-    ["IPv6 (local)",  escapeHTML(ni.ipv6_local || "-")],
-    ["MTU",           escapeHTML(ni.mtu != null ? String(ni.mtu) : "-")],
-    ["IPv6 (public)", pubV6],
     ["Gateway",       escapeHTML(ni.gateway || "-")],
     ["MAC",           escapeHTML(ni.mac || "-")],
     ["DNS",           escapeHTML(ni.dns || "-")],
+    ["IPv6 (local)",  escapeHTML(ni.ipv6_local || "-")],
+    ["IPv6 (public)", pubV6],
+    ["MTU",           escapeHTML(ni.mtu != null ? String(ni.mtu) : "-")],
   ];
   const html = rows.map(([lbl, val]) =>
     "<span class='lbl'>" + escapeHTML(lbl) + ":</span>" +
@@ -689,8 +695,9 @@ function paint(body) {
   setText($("uptime"), "up " + fmtDuration(upTime.uptime_seconds));
 
   // ── CPU graph (main + per-core sparklines) ──
-  // height 14 (7 up / 7 down) = 28 dot levels per half. Sqrt curve so 5%
-  // still shows ~6 dots while 100% pegs at 28. Always 0–100 scale.
+  // height 14 (7 up / 7 down) = 28 dot levels per half. Near-linear curve
+  // (0.85) so idle reads as idle: ~3% draws 1 dot, 50% ~16, 100% pegs
+  // at 28. Always 0–100 scale.
   // Each row is coloured along a green→yellow→red ramp by distance
   // from the midline, so dot density near the centre stays green and
   // dots near the outer edges (heavy load) trend red.
@@ -698,17 +705,18 @@ function paint(body) {
   if (cpuEl) {
     const w = colsFor(cpuEl, 14);
     paintGradientCpuGraph(cpuEl, hist.cpu_percent || [], {
-      width: w, height: 14, max: 100, mirror: true, curve: 0.5,
+      width: w, height: 14, max: 100, mirror: true, curve: 0.85,
     });
   }
-  // 4 individual per-core sparklines. Auto-scale with a small floor
-  // so light load still draws visible dots.
+  // 4 individual per-core sparklines. Absolute 0-100 scale matching the main
+  // graph, so cores are comparable and genuine idle reads empty. (auto+floor:8
+  // saturated by ~10% and scaled each core independently.)
   for (let i = 0; i < 4; i++) {
     const el = $("core-spk-" + i);
     if (!el) continue;
     const w = charsFor(el, 9);
     const arr = hist["cpu_" + i + "_percent"] || [];
-    setText(el, brailleChart(arr, { width: w, height: 1, max: "auto", floor: 8 }));
+    setText(el, brailleChart(arr, { width: w, height: 1, max: 100, curve: 0.85 }));
   }
 
   // ── memory ──

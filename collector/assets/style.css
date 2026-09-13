@@ -641,6 +641,10 @@ canvas.g, canvas.memhist-graph, canvas.diskio-graph, canvas.logo {
   display: flex;
   align-items: flex-end;
   gap: 12px;
+  /* sysinfo is flex-shrink:0, so a narrow panel would otherwise push the
+     logo past the panel border. Clip as a hard backstop. */
+  min-width: 0;
+  overflow: hidden;
 }
 .sysinfo {
   display: grid;
@@ -661,6 +665,15 @@ canvas.g, canvas.memhist-graph, canvas.diskio-graph, canvas.logo {
    this <canvas> by app.js. Bottom-right aligned, dim grey watermark. */
 .logo {
   margin: 0 0 0 auto;
+  /* A canvas is a replaced element, so its default min-width:auto is its
+     intrinsic width - that stopped it shrinking and let it overlap the
+     panel border on narrow widths. Allow it to shrink, and keep the kanji
+     aspect ratio while it does (app.js leaves height unset for natural
+     canvases so this can apply). */
+  min-width: 0;
+  flex-shrink: 1;
+  max-width: 100%;
+  height: auto;
   user-select: none;
   pointer-events: none;
 }
