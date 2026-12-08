@@ -114,6 +114,10 @@ function setHTML(el, html) {
 // ─────────────────────────────────────────────────────────────────────────────
 const BRAILLE_FONT_STACK =
   'Consolas, "Cascadia Mono", "DejaVu Sans Mono", Menlo, "Liberation Mono", monospace';
+// Page-wide size factor (2026-12-08): 0.8 = everything 20% smaller so the
+// dashboard fits a 16:9 screen. style.css px values were scaled to match;
+// the 物見 logo keeps its own fixed size.
+const UI_SCALE = 0.8;
 function brailleFont(px) { return px + "px " + BRAILLE_FONT_STACK; }
 
 // shared offscreen 2d context for character-width measurement
@@ -367,8 +371,8 @@ function paintGradientGraph(el, values, opts) {
   const text = brailleChart(values, opts);
   const lines = text.split("\n");
   paintBrailleCanvas(el, lines, {
-    fontSize: 14,
-    lineHeight: 14,
+    fontSize: 14 * UI_SCALE,
+    lineHeight: 14 * UI_SCALE,
     // i=0 is top of chart = high values (red), i=h-1 is bottom (green)
     rowColor: (i, h) => cpuRampColor(h > 1 ? 1 - (i / (h - 1)) : 0),
   });
@@ -385,8 +389,8 @@ function paintGradientCpuGraph(el, values, opts) {
   const h = lines.length;
   const halfH = h / 2;
   paintBrailleCanvas(el, lines, {
-    fontSize: 14,
-    lineHeight: 14,
+    fontSize: 14 * UI_SCALE,
+    lineHeight: 14 * UI_SCALE,
     rowColor: (i) => {
       // distance from midline as a 0..1 normalised value
       const dist = i < halfH ? halfH - 1 - i : i - halfH;
@@ -400,7 +404,7 @@ function paintGradientCpuGraph(el, values, opts) {
 function charsFor(el, sizePx) {
   if (!el) return 60;
   const px = el.clientWidth || el.parentElement?.clientWidth || 200;
-  return Math.max(8, Math.floor((px - 6) / (sizePx || 9)));
+  return Math.max(8, Math.floor((px - 6 * UI_SCALE) / (sizePx || 9)));
 }
 
 // height of an element in braille rows. Used for sparklines that
@@ -644,7 +648,7 @@ function updateNetTotals(key, rxBps, txBps, ts) {
 function paintNetGraph(elId, downHist, upHist, height, ifaceClass) {
   const ng = $(elId);
   if (!ng) return;
-  const w = colsFor(ng, 14);
+  const w = colsFor(ng, 14 * UI_SCALE);
   const downMax = downHist.filter(Number.isFinite);
   const upMax   = upHist.filter(Number.isFinite);
   const sharedMax = Math.max(
@@ -660,8 +664,8 @@ function paintNetGraph(elId, downHist, upHist, height, ifaceClass) {
   const halfIdx = h / 2;
   const colors = NET_COLORS[ifaceClass] || NET_COLORS.eth0;
   paintBrailleCanvas(ng, lines, {
-    fontSize: 14,
-    lineHeight: 14,
+    fontSize: 14 * UI_SCALE,
+    lineHeight: 14 * UI_SCALE,
     rowColor: (i) => i < halfIdx ? colors.down : colors.up,
   });
 }
@@ -703,7 +707,7 @@ function paint(body) {
   // dots near the outer edges (heavy load) trend red.
   const cpuEl = $("cpu-graph");
   if (cpuEl) {
-    const w = colsFor(cpuEl, 14);
+    const w = colsFor(cpuEl, 14 * UI_SCALE);
     paintGradientCpuGraph(cpuEl, hist.cpu_percent || [], {
       width: w, height: 14, max: 100, mirror: true, curve: 0.85,
     });
@@ -714,7 +718,7 @@ function paint(body) {
   for (let i = 0; i < 4; i++) {
     const el = $("core-spk-" + i);
     if (!el) continue;
-    const w = charsFor(el, 9);
+    const w = charsFor(el, 9 * UI_SCALE);
     const arr = hist["cpu_" + i + "_percent"] || [];
     setText(el, brailleChart(arr, { width: w, height: 1, max: 100, curve: 0.85 }));
   }
@@ -727,9 +731,9 @@ function paint(body) {
   // dynamically so it flex-grows to make the mem panel match disks.
   const memGraphEl = $("mem-graph");
   if (memGraphEl) {
-    const w = colsFor(memGraphEl, 14);
+    const w = colsFor(memGraphEl, 14 * UI_SCALE);
     // memhist-block is 73px tall; reserve ~17px for the label row.
-    const h = rowsForCanvas(memGraphEl, 14, 17);
+    const h = rowsForCanvas(memGraphEl, 14 * UI_SCALE, 17 * UI_SCALE);
     paintGradientGraph(memGraphEl, hist.memory_percent || [], {
       width: w, height: h, max: 100,
     });
@@ -799,7 +803,7 @@ function paint(body) {
   //    the disks panel under the disk list. ──
   const ioEl = $("diskio-graph");
   if (ioEl) {
-    const w = colsFor(ioEl, 14);
+    const w = colsFor(ioEl, 14 * UI_SCALE);
     const reads  = hist.disk_read  || [];
     const writes = hist.disk_write || [];
     const sharedMax = Math.max(
@@ -814,8 +818,8 @@ function paint(body) {
     const lines = full.split("\n");
     const half = h / 2;
     paintBrailleCanvas(ioEl, lines, {
-      fontSize: 14,
-      lineHeight: 14,
+      fontSize: 14 * UI_SCALE,
+      lineHeight: 14 * UI_SCALE,
       rowColor: (i) => i < half ? DISKIO_COLORS.read : DISKIO_COLORS.write,
     });
   }
